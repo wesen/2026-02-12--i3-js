@@ -47,3 +47,12 @@ Task 3 complete: added shell integration test script and script-level usage docs
 - /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/design-doc/02-i3-xvfb-harness-architecture-and-usage-guide.md — Updated usage guide with integration test workflow
 - /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/tasks.md — Marked task 3 complete
 
+
+## 2026-02-12
+
+Continued diary with step-by-step task execution notes and per-task commit references (tasks 1-3).
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/reference/01-diary.md — Extended diary with steps 5-8 and troubleshooting details
+

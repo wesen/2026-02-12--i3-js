@@ -10,21 +10,28 @@ DocType: reference
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: scripts/README.md
+      Note: Diary records operator usage documentation updates
     - Path: scripts/i3-test.config
       Note: Context for i3 startup behavior in diary
     - Path: scripts/i3-xvfb-harness.sh
       Note: Chronological implementation notes for harness script
     - Path: scripts/i3_harness_smoke.go
       Note: Chronological implementation notes for smoke program
+    - Path: scripts/test-i3-harness.sh
+      Note: Diary records integration test development and failures
     - Path: ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/changelog.md
       Note: Diary step references and ticket change log
+    - Path: ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/tasks.md
+      Note: Diary records task-by-task execution and completion
 ExternalSources: []
-Summary: >
+Summary: |
     Step-by-step implementation diary for the i3 Xvfb harness, smoke test, and documentation workflow.
 LastUpdated: 2026-02-12T08:41:20.189819914-05:00
 WhatFor: Capture exact implementation actions, errors, verification commands, and follow-up notes for this ticket.
 WhenToUse: Use when reviewing how the harness and docs were produced and validated.
 ---
+
 
 
 # Diary
@@ -315,3 +322,262 @@ This step completed the requested documentation and sharing workflow before fina
   - `/ai/2026/02/12/I3-001-INITIAL-SETUP/`
 - Uploaded artifact title:
   - `02-i3-xvfb-harness-architecture-and-usage-guide`
+
+## Step 5: Task Breakdown for Iterative Harness Work
+
+I resumed the ticket by converting the follow-up request into explicit tracked tasks so execution and commits could happen in small, reviewable units. This set a clear boundary for what to build next and in what order.
+
+I also removed the placeholder task entry and replaced it with concrete implementation items tied to harness behavior and validation workflow.
+
+### Prompt Context
+
+**User prompt (verbatim):** "build the harness, add tasks to the ticket, then work on them one by one, committing as you, continue the diary"
+
+**Assistant interpretation:** Define actionable ticket tasks, execute each task sequentially with separate commits, and continue diary documentation.
+
+**Inferred user intent:** Get structured, incremental delivery with traceable progress and commit history instead of one large change set.
+
+**Commit (code):** N/A (task planning and bookkeeping only)
+
+### What I did
+- Removed placeholder task:
+  - `docmgr task remove --ticket I3-001-INITIAL-SETUP --id 1`
+- Added three concrete tasks:
+  - `Add JSON output mode and health-check verb to i3 harness`
+  - `Add hardened cleanup with trap support and stale PID recovery`
+  - `Add automated harness integration test script and docs, then validate`
+
+### Why
+- Task granularity was necessary to match the requested one-by-one commit workflow.
+- Each task maps cleanly to one behavior area and one commit.
+
+### What worked
+- Task list update succeeded and became the execution checklist for subsequent steps.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Explicit task scoping reduced ambiguity around what “build the harness” meant after the initial implementation already existed.
+
+### What was tricky to build
+- The subtle point was distinguishing feature expansion from already completed baseline work.
+- Approach: convert ambiguity into concrete tasks and then execute strictly against the list.
+
+### What warrants a second pair of eyes
+- Whether task boundaries (three tasks) match how maintainers prefer splitting harness changes.
+
+### What should be done in the future
+- Reuse this “task-first” pattern for follow-up enhancements to avoid mixed-scope commits.
+
+### Code review instructions
+- Validate task list:
+  - `docmgr task list --ticket I3-001-INITIAL-SETUP`
+
+### Technical details
+- Ticket tasks file:
+  - `ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/tasks.md`
+
+## Step 6: Task 1 Implementation (JSON Status + Health Verb)
+
+I implemented machine-readable output and a dedicated health check verb in the harness so automation can reliably probe state without parsing human text output. This expanded the command surface for scripted consumers.
+
+While validating, I found a flag coupling bug around `--state-dir` and default socket derivation, and fixed it within the same task before committing.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 5)
+
+**Assistant interpretation:** Improve harness operability for script-driven workflows and commit the result as one focused change.
+
+**Inferred user intent:** Make the harness practical for programmatic tooling, not just manual command use.
+
+**Commit (code):** `b60f92c` — "I3-001 task 1: add JSON status and health verb"
+
+### What I did
+- Added `--json` option support for machine-readable output.
+- Added `health` verb to validate Xvfb + i3 + IPC readiness.
+- Extended `status` output to include `xvfb_pid` and `i3_pid`.
+- Fixed state/socket coupling bug:
+  - when `--state-dir` changes and no explicit socket is set, `I3_SOCKET` now tracks the state directory.
+- Marked Task 1 complete in ticket tasks.
+
+### Why
+- JSON output and `health` are core requirements for automation pipelines.
+- Correct socket derivation is required for non-default state directories.
+
+### What worked
+- `status --json` and `health --json` worked in runtime checks.
+- State dir override now yields matching socket path.
+
+### What didn't work
+- Initial validation showed wrong socket path under custom state dir because socket default was initialized before flag parsing.
+- Resolution: added explicit socket-tracking logic (`SOCKET_EXPLICIT`) and recalculation when state dir changes.
+
+### What I learned
+- In shell CLIs, default values derived from mutable options need recomputation logic or explicit “user-set vs default” tracking.
+
+### What was tricky to build
+- The edge case was preserving override precedence:
+  - `--socket` should always win.
+  - `--state-dir` should only change socket when socket is still default-derived.
+- Solved by tracking whether socket was explicitly provided.
+
+### What warrants a second pair of eyes
+- Argument parsing behavior when mixed with unusual option ordering across all verbs.
+
+### What should be done in the future
+- Add focused parser tests for combinations of `--state-dir` and `--socket`.
+
+### Code review instructions
+- Review:
+  - `scripts/i3-xvfb-harness.sh`
+- Validate:
+  - `scripts/i3-xvfb-harness.sh start --display :111 --state-dir .tmp/i3-harness-t1`
+  - `scripts/i3-xvfb-harness.sh status --display :111 --state-dir .tmp/i3-harness-t1 --json`
+  - `scripts/i3-xvfb-harness.sh health --display :111 --state-dir .tmp/i3-harness-t1 --json`
+  - `scripts/i3-xvfb-harness.sh stop --display :111 --state-dir .tmp/i3-harness-t1`
+
+### Technical details
+- Key additions:
+  - `OUTPUT_JSON` mode
+  - `action_health`
+  - JSON serialization helpers
+  - socket recalculation when state-dir changes
+
+## Step 7: Task 2 Implementation (Cleanup Hardening + Stale PID Recovery)
+
+I hardened process lifecycle behavior to reduce accidental kills and improve recovery from stale PID files. This task focused on process identity validation and safer startup/cleanup paths.
+
+The harness now distinguishes expected managed processes from arbitrary live PIDs that may have reused old PID values.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 5)
+
+**Assistant interpretation:** Improve reliability and safety of process management in the harness and commit separately.
+
+**Inferred user intent:** Prevent brittle or unsafe cleanup behavior during repeated test runs.
+
+**Commit (code):** `75d6ee2` — "I3-001 task 2: harden harness cleanup and pid recovery"
+
+### What I did
+- Added process-name validation:
+  - `process_name_for_pid`
+  - `pid_running_expected`
+- Added stale pid-file cleanup:
+  - `cleanup_stale_pid_file`
+- Hardened `kill_pid_file` so it refuses to kill unexpected processes and only removes stale pid files.
+- Updated `status` to show `stale-pid` state when a pid file points to a wrong running process.
+- Added startup cleanup for stale socket and partial harness state.
+- Added startup-failure cleanup paths before `die`.
+- Marked Task 2 complete in ticket tasks.
+
+### Why
+- PID reuse can cause dangerous behavior if code kills based only on `kill -0`.
+- Startup failures should not leave stray Xvfb/i3 processes.
+
+### What worked
+- Stale pid-file detection worked and logged warning-only cleanup.
+- Failure path validation (bad socket location) returned non-zero and left harness down afterward.
+- Smoke test still passed after hardening.
+
+### What didn't work
+- First startup-failure hardening attempt left Xvfb running after i3 failure.
+- Resolution: restored explicit `action_stop` calls on readiness failures (`wait_for_x`/`wait_for_i3_ready`) to guarantee cleanup.
+
+### What I learned
+- `ERR` trap behavior is not sufficient alone when explicit error exits (`die`) are involved; explicit failure cleanup remains necessary.
+
+### What was tricky to build
+- The hard part was balancing safety (never kill foreign processes) with convenience (auto-recover from stale pid files).
+- Approach: separate “remove stale pid file” from “kill process” and require expected process identity for kill operations.
+
+### What warrants a second pair of eyes
+- Cross-platform assumptions around `/proc/<pid>/comm` fallback behavior.
+
+### What should be done in the future
+- Add CI coverage for intentional startup failures to prevent regressions in cleanup logic.
+
+### Code review instructions
+- Review:
+  - `scripts/i3-xvfb-harness.sh`
+- Validate:
+  - `go run ./scripts/i3_harness_smoke.go`
+  - simulate stale pid file and run `status --json` to confirm `stale-pid`.
+
+### Technical details
+- Process identity now uses command-name checks (`Xvfb` and `i3`) before kill actions.
+- Status JSON now distinguishes `up`, `down`, and `stale-pid`.
+
+## Step 8: Task 3 Implementation (Integration Test + Script Docs)
+
+I added a shell integration test to validate harness verbs and stale PID recovery in one command, then updated script-level and architecture docs to include this workflow.
+
+An initial test design flaw surfaced (second i3 instance on same display), and I fixed it by assigning a dedicated stale-test display before final validation and commit.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 5)
+
+**Assistant interpretation:** Add practical automated validation and usage documentation, then commit task completion.
+
+**Inferred user intent:** Have an executable, repeatable verification entrypoint and clear operator docs.
+
+**Commit (code):** `7335c8b` — "I3-001 task 3: add harness integration test and usage docs"
+
+### What I did
+- Added integration test script:
+  - `scripts/test-i3-harness.sh`
+- Added script usage doc:
+  - `scripts/README.md`
+- Updated architecture/usage guide with integration-test workflow:
+  - `design-doc/02-i3-xvfb-harness-architecture-and-usage-guide.md`
+- Marked Task 3 complete in ticket tasks.
+- Ran validations:
+  - `scripts/test-i3-harness.sh`
+  - `go run ./scripts/i3_harness_smoke.go`
+
+### Why
+- A shell integration test gives a fast regression signal independent of Go code.
+- Script-level README lowers onboarding cost for operators.
+
+### What worked
+- Final integration test run passed.
+- Smoke test remained green.
+- All ticket tasks are now checked complete.
+
+### What didn't work
+- First integration test attempt failed during stale PID recovery flow:
+  - i3 error: `Another window manager is already running (WM_Sn is owned)`
+- Cause: stale-state validation reused the same display as the primary harness instance.
+- Resolution: introduced `STALE_DISPLAY_ID` (default `:120`) and used it for stale-state startup/health/stop checks.
+
+### What I learned
+- Display isolation is as important as state-directory isolation when starting multiple i3 instances in one test run.
+
+### What was tricky to build
+- The tricky part was writing one test that validates both normal operation and stale recovery without cross-interference.
+- Splitting displays per phase made the scenario deterministic.
+
+### What warrants a second pair of eyes
+- Whether the integration test should additionally assert exact JSON schema shape (keys/types) to lock compatibility.
+
+### What should be done in the future
+- Optionally add the integration test script to CI once CI plumbing is introduced in this repo.
+
+### Code review instructions
+- Review:
+  - `scripts/test-i3-harness.sh`
+  - `scripts/README.md`
+  - `ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/design-doc/02-i3-xvfb-harness-architecture-and-usage-guide.md`
+- Validate:
+  - `scripts/test-i3-harness.sh`
+  - `go run ./scripts/i3_harness_smoke.go`
+
+### Technical details
+- New test env knobs:
+  - `I3_HARNESS_TEST_DISPLAY`
+  - `I3_HARNESS_TEST_STALE_DISPLAY`
+  - `I3_HARNESS_TEST_STATE_DIR`
+  - `I3_HARNESS_TEST_STALE_STATE_DIR`
