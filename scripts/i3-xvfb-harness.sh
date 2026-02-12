@@ -9,12 +9,17 @@ DISPLAY_ID="${I3_HARNESS_DISPLAY:-:99}"
 SCREEN_GEOMETRY="${I3_HARNESS_SCREEN:-1280x800x24}"
 I3_CONFIG="${I3_HARNESS_CONFIG:-${SCRIPT_DIR}/i3-test.config}"
 I3_SOCKET="${I3_HARNESS_SOCKET:-${STATE_DIR}/i3.sock}"
+SOCKET_EXPLICIT=0
+if [[ -n "${I3_HARNESS_SOCKET+x}" ]]; then
+  SOCKET_EXPLICIT=1
+fi
 
 XVFB_PID_FILE=""
 I3_PID_FILE=""
 XVFB_LOG_FILE=""
 I3_LOG_FILE=""
 ENV_FILE=""
+OUTPUT_JSON=0
 
 usage() {
   cat <<'USAGE'
@@ -32,6 +37,7 @@ Verbs:
   screenshot <path>   Capture a screenshot of the root window.
   logs                Print log file paths and recent log tails.
   print-env           Print export lines for DISPLAY/I3SOCK.
+  health              Check that Xvfb and i3 are running and i3 IPC responds.
 
 Options:
   --state-dir <path>  Override state directory.
@@ -39,6 +45,7 @@ Options:
   --screen <geom>     Override screen geometry (default 1280x800x24).
   --config <path>     Override i3 config path.
   --socket <path>     Override i3 IPC socket path.
+  --json              Emit JSON for machine-readable verbs (status, health).
 USAGE
 }
 
@@ -66,6 +73,9 @@ parse_common_flags() {
       --state-dir)
         [[ $# -ge 2 ]] || die "--state-dir requires a value"
         STATE_DIR="$2"
+        if [[ "${SOCKET_EXPLICIT}" -eq 0 ]]; then
+          I3_SOCKET="${STATE_DIR}/i3.sock"
+        fi
         shift 2
         ;;
       --display)
@@ -86,7 +96,12 @@ parse_common_flags() {
       --socket)
         [[ $# -ge 2 ]] || die "--socket requires a value"
         I3_SOCKET="$2"
+        SOCKET_EXPLICIT=1
         shift 2
+        ;;
+      --json)
+        OUTPUT_JSON=1
+        shift
         ;;
       --help|-h)
         usage
@@ -99,6 +114,16 @@ parse_common_flags() {
   done
 
   init_paths
+}
+
+json_escape() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "${s}"
 }
 
 pid_from_file() {
@@ -237,16 +262,68 @@ action_restart() {
 action_status() {
   local xvfb_state="down"
   local i3_state="down"
+  local xvfb_pid=""
+  local i3_pid=""
   pid_running "${XVFB_PID_FILE}" && xvfb_state="up"
   pid_running "${I3_PID_FILE}" && i3_state="up"
+  xvfb_pid="$(pid_from_file "${XVFB_PID_FILE}" || true)"
+  i3_pid="$(pid_from_file "${I3_PID_FILE}" || true)"
+
+  if [[ "${OUTPUT_JSON}" -eq 1 ]]; then
+    printf '{'
+    printf '"state_dir":"%s",' "$(json_escape "${STATE_DIR}")"
+    printf '"display":"%s",' "$(json_escape "${DISPLAY_ID}")"
+    printf '"i3_socket":"%s",' "$(json_escape "${I3_SOCKET}")"
+    printf '"xvfb":"%s",' "$(json_escape "${xvfb_state}")"
+    printf '"i3":"%s",' "$(json_escape "${i3_state}")"
+    printf '"xvfb_pid":"%s",' "$(json_escape "${xvfb_pid}")"
+    printf '"i3_pid":"%s",' "$(json_escape "${i3_pid}")"
+    printf '"xvfb_log":"%s",' "$(json_escape "${XVFB_LOG_FILE}")"
+    printf '"i3_log":"%s"' "$(json_escape "${I3_LOG_FILE}")"
+    printf '}\n'
+    return 0
+  fi
 
   echo "state_dir=${STATE_DIR}"
   echo "display=${DISPLAY_ID}"
   echo "i3_socket=${I3_SOCKET}"
   echo "xvfb=${xvfb_state}"
   echo "i3=${i3_state}"
+  echo "xvfb_pid=${xvfb_pid}"
+  echo "i3_pid=${i3_pid}"
   echo "xvfb_log=${XVFB_LOG_FILE}"
   echo "i3_log=${I3_LOG_FILE}"
+}
+
+action_health() {
+  local ok=true
+  local reason="ok"
+
+  if ! pid_running "${XVFB_PID_FILE}"; then
+    ok=false
+    reason="xvfb-not-running"
+  elif ! pid_running "${I3_PID_FILE}"; then
+    ok=false
+    reason="i3-not-running"
+  elif ! DISPLAY="${DISPLAY_ID}" i3-msg -s "${I3_SOCKET}" -t get_version >/dev/null 2>&1; then
+    ok=false
+    reason="i3-ipc-not-ready"
+  fi
+
+  if [[ "${OUTPUT_JSON}" -eq 1 ]]; then
+    printf '{"ok":%s,"reason":"%s","display":"%s","socket":"%s"}\n' \
+      "${ok}" \
+      "$(json_escape "${reason}")" \
+      "$(json_escape "${DISPLAY_ID}")" \
+      "$(json_escape "${I3_SOCKET}")"
+  else
+    echo "ok=${ok}"
+    echo "reason=${reason}"
+    echo "display=${DISPLAY_ID}"
+    echo "socket=${I3_SOCKET}"
+  fi
+
+  [[ "${ok}" == "true" ]]
 }
 
 action_run_like() {
@@ -322,6 +399,9 @@ main() {
       --state-dir|--display|--screen|--config|--socket)
         shift 2
         ;;
+      --json)
+        shift
+        ;;
       --help|-h)
         usage
         exit 0
@@ -343,6 +423,7 @@ main() {
     screenshot) action_screenshot "$@" ;;
     logs) action_logs "$@" ;;
     print-env) action_print_env "$@" ;;
+    health) action_health "$@" ;;
     help|--help|-h) usage ;;
     *) die "unknown verb: ${verb}. Use --help for usage." ;;
   esac

@@ -15,3 +15,13 @@ Implemented Xvfb+i3 harness script, Go smoke test, architecture docs, and reMark
 - /home/manuel/code/wesen/2026-02-12--i3-js/scripts/i3_harness_smoke.go — End-to-end smoke validation
 - /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/design-doc/02-i3-xvfb-harness-architecture-and-usage-guide.md — Architecture and usage documentation
 
+
+## 2026-02-12
+
+Task 1 complete: added --json output for status, a health verb, and fixed state-dir/socket coupling in harness.
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-02-12--i3-js/scripts/i3-xvfb-harness.sh — Added JSON and health output paths
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/tasks.md — Marked task 1 complete
+
