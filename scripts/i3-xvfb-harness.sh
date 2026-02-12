@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
@@ -140,6 +140,49 @@ pid_running() {
   kill -0 "${pid}" 2>/dev/null
 }
 
+process_name_for_pid() {
+  local pid="$1"
+  if [[ -r "/proc/${pid}/comm" ]]; then
+    tr -d '\n' <"/proc/${pid}/comm"
+    return 0
+  fi
+  ps -p "${pid}" -o comm= 2>/dev/null | tr -d '[:space:]'
+}
+
+pid_running_expected() {
+  local pid_file="$1"
+  local expected="$2"
+  local pid
+  local comm
+
+  pid="$(pid_from_file "${pid_file}")" || return 1
+  [[ -n "${pid}" ]] || return 1
+  kill -0 "${pid}" 2>/dev/null || return 1
+  comm="$(process_name_for_pid "${pid}")" || return 1
+  [[ "${comm}" == "${expected}" ]]
+}
+
+cleanup_stale_pid_file() {
+  local pid_file="$1"
+  local expected="$2"
+
+  [[ -f "${pid_file}" ]] || return 0
+
+  if ! pid_running "${pid_file}"; then
+    rm -f "${pid_file}"
+    return 0
+  fi
+
+  if ! pid_running_expected "${pid_file}" "${expected}"; then
+    local pid
+    local comm
+    pid="$(pid_from_file "${pid_file}" || true)"
+    comm="$(process_name_for_pid "${pid}" || true)"
+    echo "warning: stale pid file ${pid_file} points to ${comm:-unknown} (${pid:-?}); removing pid file only" >&2
+    rm -f "${pid_file}"
+  fi
+}
+
 wait_for_x() {
   local attempts=100
   local i
@@ -179,7 +222,19 @@ EOF
 kill_pid_file() {
   local pid_file="$1"
   local label="$2"
+  local expected="$3"
+
   if ! pid_running "${pid_file}"; then
+    rm -f "${pid_file}"
+    return 0
+  fi
+
+  if ! pid_running_expected "${pid_file}" "${expected}"; then
+    local pid
+    local comm
+    pid="$(pid_from_file "${pid_file}" || true)"
+    comm="$(process_name_for_pid "${pid}" || true)"
+    echo "warning: refusing to kill ${label}; pid file points to ${comm:-unknown} (${pid:-?})" >&2
     rm -f "${pid_file}"
     return 0
   fi
@@ -202,11 +257,20 @@ kill_pid_file() {
 }
 
 assert_running() {
-  pid_running "${XVFB_PID_FILE}" || die "Xvfb is not running. Start with: $0 start"
-  pid_running "${I3_PID_FILE}" || die "i3 is not running. Start with: $0 start"
+  pid_running_expected "${XVFB_PID_FILE}" "Xvfb" || die "Xvfb is not running. Start with: $0 start"
+  pid_running_expected "${I3_PID_FILE}" "i3" || die "i3 is not running. Start with: $0 start"
 }
 
 action_start() {
+  local start_failed=1
+  cleanup_on_start_failure() {
+    if [[ "${start_failed}" -eq 1 ]]; then
+      action_stop >/dev/null 2>&1 || true
+    fi
+  }
+
+  trap cleanup_on_start_failure ERR
+
   require_cmd Xvfb
   require_cmd i3
   require_cmd i3-msg
@@ -216,19 +280,35 @@ action_start() {
 
   mkdir -p "${STATE_DIR}"
 
-  if pid_running "${XVFB_PID_FILE}" && pid_running "${I3_PID_FILE}"; then
+  cleanup_stale_pid_file "${XVFB_PID_FILE}" "Xvfb"
+  cleanup_stale_pid_file "${I3_PID_FILE}" "i3"
+
+  if pid_running_expected "${XVFB_PID_FILE}" "Xvfb" && pid_running_expected "${I3_PID_FILE}" "i3"; then
     echo "harness already running (state: ${STATE_DIR})"
     action_status
+    trap - ERR
+    start_failed=0
     return 0
   fi
 
-  rm -f "${I3_SOCKET}" "${ENV_FILE}"
+  if pid_running_expected "${XVFB_PID_FILE}" "Xvfb" || pid_running_expected "${I3_PID_FILE}" "i3"; then
+    echo "partial harness state detected; performing cleanup before start" >&2
+    action_stop
+  fi
+
+  if [[ -S "${I3_SOCKET}" ]]; then
+    echo "stale socket found; removing ${I3_SOCKET}" >&2
+    rm -f "${I3_SOCKET}"
+  fi
+
+  rm -f "${ENV_FILE}"
 
   Xvfb "${DISPLAY_ID}" -screen 0 "${SCREEN_GEOMETRY}" -nolisten tcp >"${XVFB_LOG_FILE}" 2>&1 &
   echo "$!" >"${XVFB_PID_FILE}"
 
   if ! wait_for_x; then
     tail -n 40 "${XVFB_LOG_FILE}" >&2 || true
+    action_stop
     die "Xvfb failed to become ready on ${DISPLAY_ID}"
   fi
 
@@ -245,11 +325,14 @@ action_start() {
 
   echo "started"
   action_status
+
+  start_failed=0
+  trap - ERR
 }
 
 action_stop() {
-  kill_pid_file "${I3_PID_FILE}" "i3"
-  kill_pid_file "${XVFB_PID_FILE}" "Xvfb"
+  kill_pid_file "${I3_PID_FILE}" "i3" "i3"
+  kill_pid_file "${XVFB_PID_FILE}" "Xvfb" "Xvfb"
   rm -f "${I3_SOCKET}" "${ENV_FILE}"
   echo "stopped"
 }
@@ -264,8 +347,16 @@ action_status() {
   local i3_state="down"
   local xvfb_pid=""
   local i3_pid=""
-  pid_running "${XVFB_PID_FILE}" && xvfb_state="up"
-  pid_running "${I3_PID_FILE}" && i3_state="up"
+  if pid_running_expected "${XVFB_PID_FILE}" "Xvfb"; then
+    xvfb_state="up"
+  elif pid_running "${XVFB_PID_FILE}"; then
+    xvfb_state="stale-pid"
+  fi
+  if pid_running_expected "${I3_PID_FILE}" "i3"; then
+    i3_state="up"
+  elif pid_running "${I3_PID_FILE}"; then
+    i3_state="stale-pid"
+  fi
   xvfb_pid="$(pid_from_file "${XVFB_PID_FILE}" || true)"
   i3_pid="$(pid_from_file "${I3_PID_FILE}" || true)"
 
@@ -299,10 +390,10 @@ action_health() {
   local ok=true
   local reason="ok"
 
-  if ! pid_running "${XVFB_PID_FILE}"; then
+  if ! pid_running_expected "${XVFB_PID_FILE}" "Xvfb"; then
     ok=false
     reason="xvfb-not-running"
-  elif ! pid_running "${I3_PID_FILE}"; then
+  elif ! pid_running_expected "${I3_PID_FILE}" "i3"; then
     ok=false
     reason="i3-not-running"
   elif ! DISPLAY="${DISPLAY_ID}" i3-msg -s "${I3_SOCKET}" -t get_version >/dev/null 2>&1; then
