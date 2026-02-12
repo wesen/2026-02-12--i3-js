@@ -24,3 +24,13 @@ Task 2 complete: implemented i3 connector layer (real + fake) and runtime servic
 - /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/i3client/goi3_connector.go — Real connector backed by go.i3wm.org/i3/v4
 - /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/runtime/service.go — Event pipeline and callback queue service
 
+
+## 2026-02-12
+
+Task 3 complete: implemented goja JS API bindings (command/getVersion/getWorkspaces/on/poll/startEvents/stopEvents) with integration tests using fake connector runtime. Fixed async poll race in integration test by polling with deadline loop. Validation: cd go/i3-goja-lib && go test ./gojamodule/... (commit 4eb791c).
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/gojamodule/module.go — JS object installation and API wiring
+- /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/gojamodule/module_test.go — Runtime integration test coverage
+

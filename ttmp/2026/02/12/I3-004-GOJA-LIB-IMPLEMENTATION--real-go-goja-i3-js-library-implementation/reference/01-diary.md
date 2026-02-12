@@ -16,7 +16,7 @@ RelatedFiles: []
 ExternalSources: []
 Summary: >
     Detailed diary for real go+goja i3 JS library implementation with per-task validation and commits.
-LastUpdated: 2026-02-12T13:31:00-05:00
+LastUpdated: 2026-02-12T13:36:00-05:00
 WhatFor: Track implementation chronology with exact commands, failures, and validation evidence.
 WhenToUse: Use when reviewing execution quality and historical decisions.
 ---
@@ -203,3 +203,72 @@ The initial runtime test failed due to topic mismatch between subscribed event-t
 ### Technical details
 - Task check: `docmgr task check --ticket I3-004-GOJA-LIB-IMPLEMENTATION --id 2`
 - Changelog updated with commit `cc5c4c6`.
+
+## Step 4: Task 3 goja Module API and Integration Tests
+
+I implemented the goja-facing module layer and installed a global `i3` object with the required JS verbs for command/query/event lifecycle and queue polling. The module wraps runtime service calls and keeps callback execution bound to `i3.poll()` so JS execution remains on the runtime owner goroutine.
+
+Integration tests validated that scripts can register callbacks, start events, emit through the fake connector path, drain via `i3.poll()`, and stop cleanly.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Complete Task 3 by exposing the service through JavaScript APIs and proving behavior with runtime-level tests.
+
+**Inferred user intent:** Ensure the implementation is usable from JS in the expected scripting style, not only from Go unit tests.
+
+**Commit (code):** 4eb791c — "i3-goja-lib: implement goja i3 module bindings"
+
+### What I did
+- Added goja module package with installation entrypoint and API wiring.
+- Implemented JS methods:
+  - `command`
+  - `getVersion`
+  - `getWorkspaces`
+  - `on`
+  - `poll`
+  - `startEvents`
+  - `stopEvents`
+- Added argument conversion helpers for string/int/[]string contracts.
+- Added integration tests executing JS snippets in goja against runtime+fake connector.
+- Ran:
+  - `cd go/i3-goja-lib && go test ./gojamodule/...`
+
+### Why
+- Task 3 is the contract boundary users consume; correctness here determines whether the library is practically scriptable.
+
+### What worked
+- API installation and query methods worked on first pass.
+- Event lifecycle test passed after race fix.
+
+### What didn't work
+- First test run failed:
+  - Command: `cd go/i3-goja-lib && go test ./gojamodule/...`
+  - Error: `Error: expected one drained event`
+- Root cause: asynchronous pipeline sometimes required more than one immediate poll attempt.
+- Fix: replaced single poll assertion with bounded poll loop (deadline + short sleep).
+
+### What I learned
+- Integration tests for async event paths should be deterministic with bounded retries, not one-shot assumptions.
+
+### What was tricky to build
+- Coordinating JS callback assertions with asynchronous connector->bus->queue delivery without introducing flakiness.
+
+### What warrants a second pair of eyes
+- Callback error semantics: callback exceptions currently panic through goja call path; validate whether this is desired API behavior.
+
+### What should be done in the future
+- Add explicit error channel/reporting option for callback failures to avoid panic-based propagation.
+
+### Code review instructions
+- Start here:
+  - `go/i3-goja-lib/gojamodule/module.go`
+  - `go/i3-goja-lib/gojamodule/callbacks.go`
+  - `go/i3-goja-lib/gojamodule/module_test.go`
+- Validate with:
+  - `cd go/i3-goja-lib && go test ./gojamodule/...`
+
+### Technical details
+- Task check: `docmgr task check --ticket I3-004-GOJA-LIB-IMPLEMENTATION --id 3`
+- Changelog updated with commit `4eb791c`.
