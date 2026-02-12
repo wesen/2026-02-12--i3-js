@@ -149,3 +149,72 @@ I validated the module with `go mod tidy` and `go test ./...`, then updated the 
 ### Technical details
 - Module path: `i3-watermill-core`
 - Watermill package: `github.com/ThreeDotsLabs/watermill/pubsub/gochannel`
+
+## Step 3: Task 2 Implementation (Serialized Callback Dispatch)
+
+I implemented the goja-safety critical layer: callback registration by topic and a single-worker serial dispatcher that guarantees one callback executes at a time. This is the core safety boundary needed before bridging i3 events into JS runtime callbacks.
+
+I added deterministic tests to verify two invariants: callback ordering for sequentially enqueued events and no concurrent callback execution even when many producers enqueue in parallel.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Deliver Task 2 as a concrete, tested dispatcher increment and keep the ticket traceability up to date.
+
+**Inferred user intent:** Ensure concurrency correctness is proven, not just claimed.
+
+**Commit (code):** pending (commit performed after this step log)
+
+### What I did
+- Added:
+  - `eventcore/dispatch.go`
+  - `eventcore/dispatch_test.go`
+- Implemented:
+  - `CallbackRegistry` with add/unsubscribe and topic snapshots.
+  - `SerialDispatcher` with bounded queue and one worker goroutine.
+  - `DispatcherOptions` for queue sizing.
+- Added tests:
+  - `TestSerialDispatcherPreservesOrder`
+  - `TestSerialDispatcherNoConcurrentCallbackExecution`
+- Ran validation:
+  - `cd .../scripts/watermill_i3_core && go test ./...`
+- Updated docmgr:
+  - task 2 checked
+  - changelog entry added
+
+### Why
+- goja runtime requires serialized callback invocation.
+- Topic callback registry is needed to map event topics to JS handlers in later integration work.
+
+### What worked
+- Order test passed with expected sequence.
+- Concurrency test confirmed max concurrent active callbacks remained `1`.
+- Full module tests stayed green.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Explicit dispatcher boundary simplifies reasoning: producers can be concurrent while callback execution remains serialized.
+
+### What was tricky to build
+- Snapshot ordering needed to be deterministic for stable tests and predictable callback behavior.
+- I implemented ID-based ordering for callbacks within a topic and emit snapshot copies to avoid holding locks during callback execution.
+
+### What warrants a second pair of eyes
+- Evaluate queue overflow behavior defaults (currently enqueue blocks when full) before production use.
+
+### What should be done in the future
+- Add configurable overflow policy (drop-oldest/drop-newest/block) and corresponding tests.
+
+### Code review instructions
+- Review:
+  - `ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/dispatch.go`
+  - `ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/dispatch_test.go`
+- Validate:
+  - `cd ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core && go test ./...`
+
+### Technical details
+- Dispatcher invariant: callback execution is single-threaded by design.
+- Registry currently supports exact-topic subscriptions (no wildcard matching yet).
