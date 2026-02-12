@@ -10,10 +10,14 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: scripts/README.md
+      Note: Operator-facing usage and validation commands
     - Path: scripts/i3-test.config
       Note: Minimal i3 config for isolated runs
     - Path: scripts/i3-xvfb-harness.sh
       Note: Primary harness architecture and verbs
+    - Path: scripts/test-i3-harness.sh
+      Note: Integration test covering harness verbs and stale PID handling
     - Path: scripts/i3_harness_smoke.go
       Note: Go usage and validation example
     - Path: ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/sources/local/i3.md
@@ -42,7 +46,7 @@ We need a repeatable harness that isolates DISPLAY/socket state, captures logs/s
 
 ## Proposed Solution
 
-The solution has three parts:
+The solution has four parts:
 
 1. `scripts/i3-xvfb-harness.sh`
 - Starts `Xvfb` and `i3` in background.
@@ -61,6 +65,10 @@ The solution has three parts:
 3. `scripts/i3_harness_smoke.go`
 - Runs `start -> status -> i3-msg -> run -> screenshot -> stop`.
 - Verifies screenshot artifact is present and non-empty.
+
+4. `scripts/test-i3-harness.sh`
+- Runs a shell-level integration test over harness verbs.
+- Verifies JSON status/health output and stale PID recovery behavior.
 
 ## Design Decisions
 
@@ -99,6 +107,7 @@ Completed implementation steps:
 2. Harness script + i3 config in `scripts/`.
 3. Go smoke test for end-to-end behavior.
 4. Local execution verifying i3 IPC and screenshot output.
+5. Added shell integration test and script-level usage docs.
 
 Usage quickstart:
 
@@ -125,6 +134,12 @@ Go smoke test:
 go run ./scripts/i3_harness_smoke.go
 ```
 
+Shell integration test:
+
+```bash
+scripts/test-i3-harness.sh
+```
+
 Useful overrides:
 
 ```bash
@@ -135,12 +150,14 @@ scripts/i3-xvfb-harness.sh start
 
 ## Open Questions
 
-- Add `--json` output mode for `status` and possibly `logs`?
 - Add optional Xephyr mode for visual interactive debugging in the same script?
+- Add a compact machine-readable format for `logs` similar to `status --json`?
 
 ## References
 
 - Harness script: `scripts/i3-xvfb-harness.sh`
 - i3 config: `scripts/i3-test.config`
 - Smoke program: `scripts/i3_harness_smoke.go`
+- Integration test: `scripts/test-i3-harness.sh`
+- Script usage notes: `scripts/README.md`
 - Imported source brief: `ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/sources/local/i3.md`

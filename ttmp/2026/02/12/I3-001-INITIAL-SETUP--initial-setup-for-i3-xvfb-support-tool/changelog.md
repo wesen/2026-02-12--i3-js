@@ -35,3 +35,15 @@ Task 2 complete: hardened harness startup/cleanup with stale PID recovery and sa
 - /home/manuel/code/wesen/2026-02-12--i3-js/scripts/i3-xvfb-harness.sh — Added stale PID cleanup
 - /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/tasks.md — Marked task 2 complete
 
+
+## 2026-02-12
+
+Task 3 complete: added shell integration test script and script-level usage docs; validated harness and smoke test.
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-02-12--i3-js/scripts/README.md — Operator usage and validation instructions
+- /home/manuel/code/wesen/2026-02-12--i3-js/scripts/test-i3-harness.sh — Automated integration coverage for harness verbs and stale PID recovery
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/design-doc/02-i3-xvfb-harness-architecture-and-usage-guide.md — Updated usage guide with integration test workflow
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-001-INITIAL-SETUP--initial-setup-for-i3-xvfb-support-tool/tasks.md — Marked task 3 complete
+
