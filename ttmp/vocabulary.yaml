@@ -19,6 +19,8 @@ topics:
       description: JavaScript API and runtime concerns
     - slug: research
       description: Research and analysis artifacts
+    - slug: watermill
+      description: Watermill event-driven messaging architecture
 docTypes:
     - slug: design-doc
       description: Structured rationale and architecture notes

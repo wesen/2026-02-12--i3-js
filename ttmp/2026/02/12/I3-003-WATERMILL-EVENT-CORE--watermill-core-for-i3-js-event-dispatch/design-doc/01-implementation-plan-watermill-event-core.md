@@ -11,14 +11,25 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/README.txt
+      Note: Operational usage and extension notes
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/bus.go
+      Note: EventBus contract and handler signatures
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/dispatch.go
+      Note: Serial callback dispatch boundary
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/pipeline.go
+      Note: Bridge from bus topics into dispatcher
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/watermill_bus.go
+      Note: Watermill gochannel adapter details
 ExternalSources: []
-Summary: >
+Summary: |
     Detailed plan for building a Watermill-based event core for i3 JS API dispatch with goja-safe callback serialization.
 LastUpdated: 2026-02-12T11:19:00-05:00
 WhatFor: Provide an execution-ready architecture and phased task plan for Watermill integration.
 WhenToUse: Use when implementing event transport/dispatch infrastructure for the i3 JS API module.
 ---
+
 
 # Implementation Plan: Watermill Event Core
 
@@ -129,7 +140,7 @@ Task 2: Implement serialized callback dispatch bridge
 Task 3: Add demo pipeline and operational docs
 - Deliverables:
   - `cmd/demo/main.go` with synthetic event flow.
-  - `README.md` with usage and extension points.
+  - `README.txt` with usage and extension points.
   - Ticket doc updates and diary continuation.
 - Validation:
   - `go run ./cmd/demo` works.

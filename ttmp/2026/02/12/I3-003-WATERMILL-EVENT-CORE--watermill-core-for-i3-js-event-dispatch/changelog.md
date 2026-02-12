@@ -26,3 +26,14 @@ Task 2 complete: added callback registry and single-worker serial dispatcher wit
 - /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/dispatch_test.go — Deterministic order and no-concurrency tests
 - /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/tasks.md — Marked task 2 complete
 
+
+## 2026-02-12
+
+Task 3 complete: added TopicBridge pipeline, runnable demo, module README, and full validation via go test/go run.
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/README.txt — Usage and architecture notes
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/cmd/demo/main.go — Runnable end-to-end demo
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/pipeline.go — Bridge from EventBus topics into serial dispatcher
+- /home/manuel/code/wesen/2026-02-12--i3-js/ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/tasks.md — Marked task 3 complete

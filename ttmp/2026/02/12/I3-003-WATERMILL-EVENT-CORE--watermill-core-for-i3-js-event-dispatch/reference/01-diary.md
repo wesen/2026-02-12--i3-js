@@ -11,14 +11,21 @@ Topics:
 DocType: reference
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/changelog.md
+      Note: Diary and task milestones
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/dispatch_test.go
+      Note: Diary references deterministic dispatcher validation
+    - Path: ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/pipeline_test.go
+      Note: Diary references end-to-end pipeline validation
 ExternalSources: []
-Summary: >
+Summary: |
     Detailed implementation diary for Watermill-based event dispatch core work.
 LastUpdated: 2026-02-12T11:20:00-05:00
 WhatFor: Track each task, validation result, and design tradeoff during implementation.
 WhenToUse: Use when reviewing development chronology and verifying task completion quality.
 ---
+
 
 # Diary
 
@@ -218,3 +225,75 @@ I added deterministic tests to verify two invariants: callback ordering for sequ
 ### Technical details
 - Dispatcher invariant: callback execution is single-threaded by design.
 - Registry currently supports exact-topic subscriptions (no wildcard matching yet).
+
+## Step 4: Task 3 Implementation (Pipeline Bridge, Demo, and Usage Docs)
+
+I implemented the final task by wiring the bus into the dispatcher via a bridge component, adding a runnable demo command, and documenting architecture/usage for future extension. This closes the loop from event publication to callback execution in one prototype module.
+
+I validated both test and runtime paths (`go test` and `go run`) and then completed ticket task/changelog updates.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Complete remaining task with runnable proof and clear operator/developer docs before final commit.
+
+**Inferred user intent:** Leave working code plus practical entry points for review and experimentation.
+
+**Commit (code):** pending (commit performed after this step log)
+
+### What I did
+- Added pipeline bridge:
+  - `eventcore/pipeline.go` (`TopicBridge`)
+- Added pipeline test:
+  - `eventcore/pipeline_test.go`
+- Added runnable demo:
+  - `cmd/demo/main.go`
+- Added module-level usage notes:
+  - `README.txt`
+- Ran validation:
+  - `cd .../scripts/watermill_i3_core && go test ./...`
+  - `cd .../scripts/watermill_i3_core && go run ./cmd/demo`
+- Updated docmgr:
+  - task 3 checked
+  - changelog entry added
+
+### Why
+- Needed a concrete end-to-end demonstration that the architecture is usable beyond isolated unit components.
+- Needed clear usage instructions for future contributors/reviewers.
+
+### What worked
+- Pipeline bridge forwarded topic events into serialized dispatcher.
+- Demo ran successfully and printed dispatched events.
+- Full module test suite passed including new pipeline test.
+
+### What didn't work
+- Initial expectation that demo output order would mirror publication order across different topics was incorrect.
+- Observed behavior: per-topic subscription goroutines can interleave event enqueue order.
+- Resolution: updated demo/README wording to document this behavior explicitly.
+
+### What I learned
+- With topic-scoped subscriptions, global cross-topic event ordering is not guaranteed without additional sequencing strategy.
+
+### What was tricky to build
+- The tricky design edge was balancing modular topic subscriptions with ordering semantics.
+- Current prototype keeps topic modularity and documents interleaving behavior; if strict global order is required, a single-stream ingestion model should be added in future work.
+
+### What warrants a second pair of eyes
+- Whether the production target needs strict global ordering across topics, which would alter bridge architecture.
+
+### What should be done in the future
+- Add optional unified-stream mode (single ingress topic + logical topic field) for strict ordering requirements.
+
+### Code review instructions
+- Review:
+  - `ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/eventcore/pipeline.go`
+  - `ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/cmd/demo/main.go`
+  - `ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core/README.txt`
+- Validate:
+  - `cd ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core && go test ./...`
+  - `cd ttmp/2026/02/12/I3-003-WATERMILL-EVENT-CORE--watermill-core-for-i3-js-event-dispatch/scripts/watermill_i3_core && go run ./cmd/demo`
+
+### Technical details
+- Demo output currently notes interleaving possibility across topics.
+- All three planned tasks are complete in `tasks.md`.
