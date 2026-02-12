@@ -1,0 +1,351 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+
+STATE_DIR="${I3_HARNESS_STATE_DIR:-${ROOT_DIR}/.tmp/i3-harness}"
+DISPLAY_ID="${I3_HARNESS_DISPLAY:-:99}"
+SCREEN_GEOMETRY="${I3_HARNESS_SCREEN:-1280x800x24}"
+I3_CONFIG="${I3_HARNESS_CONFIG:-${SCRIPT_DIR}/i3-test.config}"
+I3_SOCKET="${I3_HARNESS_SOCKET:-${STATE_DIR}/i3.sock}"
+
+XVFB_PID_FILE=""
+I3_PID_FILE=""
+XVFB_LOG_FILE=""
+I3_LOG_FILE=""
+ENV_FILE=""
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  scripts/i3-xvfb-harness.sh <verb> [options] [-- command...]
+
+Verbs:
+  start               Start Xvfb and i3 in background.
+  stop                Stop i3 and Xvfb.
+  restart             Restart the harness.
+  status              Show process and environment status.
+  run -- <command>    Run an arbitrary command inside the harness environment.
+  exec -- <command>   Alias for run.
+  i3-msg <args...>    Run i3-msg against the harness socket.
+  screenshot <path>   Capture a screenshot of the root window.
+  logs                Print log file paths and recent log tails.
+  print-env           Print export lines for DISPLAY/I3SOCK.
+
+Options:
+  --state-dir <path>  Override state directory.
+  --display <display> Override display (default :99).
+  --screen <geom>     Override screen geometry (default 1280x800x24).
+  --config <path>     Override i3 config path.
+  --socket <path>     Override i3 IPC socket path.
+USAGE
+}
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+require_cmd() {
+  local cmd="$1"
+  command -v "${cmd}" >/dev/null 2>&1 || die "required command not found: ${cmd}"
+}
+
+init_paths() {
+  XVFB_PID_FILE="${STATE_DIR}/xvfb.pid"
+  I3_PID_FILE="${STATE_DIR}/i3.pid"
+  XVFB_LOG_FILE="${STATE_DIR}/xvfb.log"
+  I3_LOG_FILE="${STATE_DIR}/i3.log"
+  ENV_FILE="${STATE_DIR}/env.sh"
+}
+
+parse_common_flags() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --state-dir)
+        [[ $# -ge 2 ]] || die "--state-dir requires a value"
+        STATE_DIR="$2"
+        shift 2
+        ;;
+      --display)
+        [[ $# -ge 2 ]] || die "--display requires a value"
+        DISPLAY_ID="$2"
+        shift 2
+        ;;
+      --screen)
+        [[ $# -ge 2 ]] || die "--screen requires a value"
+        SCREEN_GEOMETRY="$2"
+        shift 2
+        ;;
+      --config)
+        [[ $# -ge 2 ]] || die "--config requires a value"
+        I3_CONFIG="$2"
+        shift 2
+        ;;
+      --socket)
+        [[ $# -ge 2 ]] || die "--socket requires a value"
+        I3_SOCKET="$2"
+        shift 2
+        ;;
+      --help|-h)
+        usage
+        exit 0
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+
+  init_paths
+}
+
+pid_from_file() {
+  local pid_file="$1"
+  [[ -f "${pid_file}" ]] || return 1
+  tr -d '[:space:]' <"${pid_file}"
+}
+
+pid_running() {
+  local pid_file="$1"
+  local pid
+  pid="$(pid_from_file "${pid_file}")" || return 1
+  [[ -n "${pid}" ]] || return 1
+  kill -0 "${pid}" 2>/dev/null
+}
+
+wait_for_x() {
+  local attempts=100
+  local i
+  for ((i = 0; i < attempts; i++)); do
+    if DISPLAY="${DISPLAY_ID}" xset q >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
+wait_for_i3_ready() {
+  local attempts=120
+  local i
+  for ((i = 0; i < attempts; i++)); do
+    if [[ -S "${I3_SOCKET}" ]] && DISPLAY="${DISPLAY_ID}" i3-msg -s "${I3_SOCKET}" -t get_version >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
+write_env_file() {
+  cat >"${ENV_FILE}" <<EOF
+export DISPLAY='${DISPLAY_ID}'
+export I3SOCK='${I3_SOCKET}'
+export I3_HARNESS_STATE_DIR='${STATE_DIR}'
+export I3_HARNESS_DISPLAY='${DISPLAY_ID}'
+export I3_HARNESS_SCREEN='${SCREEN_GEOMETRY}'
+export I3_HARNESS_CONFIG='${I3_CONFIG}'
+export I3_HARNESS_SOCKET='${I3_SOCKET}'
+EOF
+}
+
+kill_pid_file() {
+  local pid_file="$1"
+  local label="$2"
+  if ! pid_running "${pid_file}"; then
+    rm -f "${pid_file}"
+    return 0
+  fi
+
+  local pid
+  pid="$(pid_from_file "${pid_file}")"
+  kill "${pid}" 2>/dev/null || true
+  local i
+  for ((i = 0; i < 30; i++)); do
+    if ! kill -0 "${pid}" 2>/dev/null; then
+      rm -f "${pid_file}"
+      return 0
+    fi
+    sleep 0.1
+  done
+
+  echo "forcing ${label} (${pid}) to exit" >&2
+  kill -9 "${pid}" 2>/dev/null || true
+  rm -f "${pid_file}"
+}
+
+assert_running() {
+  pid_running "${XVFB_PID_FILE}" || die "Xvfb is not running. Start with: $0 start"
+  pid_running "${I3_PID_FILE}" || die "i3 is not running. Start with: $0 start"
+}
+
+action_start() {
+  require_cmd Xvfb
+  require_cmd i3
+  require_cmd i3-msg
+  require_cmd xset
+
+  [[ -f "${I3_CONFIG}" ]] || die "i3 config not found: ${I3_CONFIG}"
+
+  mkdir -p "${STATE_DIR}"
+
+  if pid_running "${XVFB_PID_FILE}" && pid_running "${I3_PID_FILE}"; then
+    echo "harness already running (state: ${STATE_DIR})"
+    action_status
+    return 0
+  fi
+
+  rm -f "${I3_SOCKET}" "${ENV_FILE}"
+
+  Xvfb "${DISPLAY_ID}" -screen 0 "${SCREEN_GEOMETRY}" -nolisten tcp >"${XVFB_LOG_FILE}" 2>&1 &
+  echo "$!" >"${XVFB_PID_FILE}"
+
+  if ! wait_for_x; then
+    tail -n 40 "${XVFB_LOG_FILE}" >&2 || true
+    die "Xvfb failed to become ready on ${DISPLAY_ID}"
+  fi
+
+  DISPLAY="${DISPLAY_ID}" I3SOCK="${I3_SOCKET}" i3 -c "${I3_CONFIG}" -V -d all >"${I3_LOG_FILE}" 2>&1 &
+  echo "$!" >"${I3_PID_FILE}"
+
+  if ! wait_for_i3_ready; then
+    tail -n 40 "${I3_LOG_FILE}" >&2 || true
+    action_stop
+    die "i3 failed to become ready (socket: ${I3_SOCKET})"
+  fi
+
+  write_env_file
+
+  echo "started"
+  action_status
+}
+
+action_stop() {
+  kill_pid_file "${I3_PID_FILE}" "i3"
+  kill_pid_file "${XVFB_PID_FILE}" "Xvfb"
+  rm -f "${I3_SOCKET}" "${ENV_FILE}"
+  echo "stopped"
+}
+
+action_restart() {
+  action_stop || true
+  action_start
+}
+
+action_status() {
+  local xvfb_state="down"
+  local i3_state="down"
+  pid_running "${XVFB_PID_FILE}" && xvfb_state="up"
+  pid_running "${I3_PID_FILE}" && i3_state="up"
+
+  echo "state_dir=${STATE_DIR}"
+  echo "display=${DISPLAY_ID}"
+  echo "i3_socket=${I3_SOCKET}"
+  echo "xvfb=${xvfb_state}"
+  echo "i3=${i3_state}"
+  echo "xvfb_log=${XVFB_LOG_FILE}"
+  echo "i3_log=${I3_LOG_FILE}"
+}
+
+action_run_like() {
+  assert_running
+  [[ $# -gt 0 ]] || die "run/exec requires a command. Use: run -- <command...>"
+  if [[ "$1" == "--" ]]; then
+    shift
+  fi
+  [[ $# -gt 0 ]] || die "run/exec requires a command after --"
+
+  DISPLAY="${DISPLAY_ID}" I3SOCK="${I3_SOCKET}" "$@"
+}
+
+action_i3_msg() {
+  assert_running
+  [[ $# -gt 0 ]] || die "i3-msg requires arguments (example: i3-msg -t get_tree)"
+  DISPLAY="${DISPLAY_ID}" i3-msg -s "${I3_SOCKET}" "$@"
+}
+
+action_screenshot() {
+  assert_running
+  [[ $# -ge 1 ]] || die "screenshot requires an output file path"
+
+  local output_file="$1"
+  mkdir -p "$(dirname -- "${output_file}")"
+
+  if command -v import >/dev/null 2>&1; then
+    DISPLAY="${DISPLAY_ID}" import -window root "${output_file}"
+    echo "screenshot_saved=${output_file}"
+    return 0
+  fi
+
+  if command -v maim >/dev/null 2>&1; then
+    DISPLAY="${DISPLAY_ID}" maim "${output_file}"
+    echo "screenshot_saved=${output_file}"
+    return 0
+  fi
+
+  if command -v xwd >/dev/null 2>&1 && command -v convert >/dev/null 2>&1; then
+    DISPLAY="${DISPLAY_ID}" xwd -root -silent | convert xwd:- "${output_file}"
+    echo "screenshot_saved=${output_file}"
+    return 0
+  fi
+
+  die "no screenshot tool available (need one of: import, maim, xwd+convert)"
+}
+
+action_logs() {
+  echo "xvfb_log=${XVFB_LOG_FILE}"
+  echo "i3_log=${I3_LOG_FILE}"
+  echo "--- xvfb tail ---"
+  tail -n 20 "${XVFB_LOG_FILE}" 2>/dev/null || true
+  echo "--- i3 tail ---"
+  tail -n 20 "${I3_LOG_FILE}" 2>/dev/null || true
+}
+
+action_print_env() {
+  cat <<EOF
+export DISPLAY='${DISPLAY_ID}'
+export I3SOCK='${I3_SOCKET}'
+EOF
+}
+
+main() {
+  local verb="${1:-help}"
+  if [[ $# -gt 0 ]]; then
+    shift
+  fi
+
+  parse_common_flags "$@"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --state-dir|--display|--screen|--config|--socket)
+        shift 2
+        ;;
+      --help|-h)
+        usage
+        exit 0
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+
+  case "${verb}" in
+    start) action_start "$@" ;;
+    stop) action_stop "$@" ;;
+    restart) action_restart "$@" ;;
+    status) action_status "$@" ;;
+    run) action_run_like "$@" ;;
+    exec) action_run_like "$@" ;;
+    i3-msg) action_i3_msg "$@" ;;
+    screenshot) action_screenshot "$@" ;;
+    logs) action_logs "$@" ;;
+    print-env) action_print_env "$@" ;;
+    help|--help|-h) usage ;;
+    *) die "unknown verb: ${verb}. Use --help for usage." ;;
+  esac
+}
+
+main "$@"
