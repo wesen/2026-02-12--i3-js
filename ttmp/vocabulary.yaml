@@ -21,6 +21,8 @@ topics:
       description: Research and analysis artifacts
     - slug: watermill
       description: Watermill event-driven messaging architecture
+    - slug: implementation
+      description: Implementation-focused engineering tasks and execution
 docTypes:
     - slug: design-doc
       description: Structured rationale and architecture notes

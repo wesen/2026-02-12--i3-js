@@ -1,0 +1,138 @@
+---
+Title: Diary
+Ticket: I3-004-GOJA-LIB-IMPLEMENTATION
+Status: active
+Topics:
+    - i3
+    - api
+    - go
+    - javascript
+    - watermill
+    - implementation
+DocType: reference
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: >
+    Detailed diary for real go+goja i3 JS library implementation with per-task validation and commits.
+LastUpdated: 2026-02-12T13:18:00-05:00
+WhatFor: Track implementation chronology with exact commands, failures, and validation evidence.
+WhenToUse: Use when reviewing execution quality and historical decisions.
+---
+
+# Diary
+
+## Goal
+
+Record precise task-by-task implementation progress for the real go+goja i3 JS library, including validation output and commit lineage.
+
+## Step 1: Ticket Bootstrap, Guide Authoring, and Task Breakdown
+
+I created the implementation ticket and authored a detailed, execution-ready implementation guide with package layout, API contract, task breakdown, risks, and validation gates. I also prepared task tracking to enforce one-task-at-a-time delivery with commits and diary updates.
+
+This step intentionally front-loaded planning precision to reduce ambiguity before writing production code.
+
+### Prompt Context
+
+**User prompt (verbatim):** "yes, detailed tasks and also a detailed and precise implementation guide document, stored in the ticket, which you then upload to remarkable.
+
+Then work on the tasks one by one, committing to git and checkign them off as you go, continuing to keep a diary."
+
+**Assistant interpretation:** Start a new implementation ticket, produce a precise guide and tasks, upload guide first, then execute tasks sequentially with validation, commits, and diary continuity.
+
+**Inferred user intent:** Move from prototype/research to disciplined production implementation workflow with strong documentation and traceability.
+
+**Commit (code):** pending
+
+### What I did
+- Created ticket: `I3-004-GOJA-LIB-IMPLEMENTATION`.
+- Added implementation guide doc.
+- Added diary doc.
+- Prepared to replace placeholder task list with concrete implementation tasks.
+
+### Why
+- Needed explicit architecture and sequence controls before coding a non-trivial module.
+
+### What worked
+- Ticket and docs created successfully.
+
+### What didn't work
+- N/A
+
+### What I learned
+- Existing repo structure has no root production Go module; introducing one under `go/i3-goja-lib` is the cleanest path.
+
+### What was tricky to build
+- Scope boundary between “real implementation” and “full productization” required explicit non-goals in guide.
+
+### What warrants a second pair of eyes
+- Confirm package layout and JS API surface are acceptable before deep implementation begins.
+
+### What should be done in the future
+- After this ticket, decide whether to merge module into root workspace or keep as nested module.
+
+### Code review instructions
+- Review guide:
+  - `ttmp/2026/02/12/I3-004-GOJA-LIB-IMPLEMENTATION--real-go-goja-i3-js-library-implementation/design-doc/01-implementation-guide-go-goja-i3-js-library.md`
+
+### Technical details
+- Ticket path:
+  - `ttmp/2026/02/12/I3-004-GOJA-LIB-IMPLEMENTATION--real-go-goja-i3-js-library-implementation`
+
+## Step 2: Task 1 Event Core Implementation
+
+I implemented the production event core module under `go/i3-goja-lib/eventcore` with strict transport abstraction, deterministic callback ordering, and a single-worker dispatcher boundary. The goal was to make concurrency behavior explicit before adding connector/runtime layers.
+
+I validated the package with unit tests and committed the code as an isolated first implementation commit.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Complete Task 1 first, validate it, commit it, and reflect the result in ticket tracking.
+
+**Inferred user intent:** Ensure the implementation starts with a hardened, test-backed event foundation rather than jumping directly to JS bindings.
+
+**Commit (code):** c769caf — "i3-goja-lib: implement eventcore foundation"
+
+### What I did
+- Added event envelope, bus interface, and Watermill gochannel bus implementation.
+- Added callback registry with deterministic registration-order snapshots.
+- Added serial dispatcher with queueing and close semantics.
+- Added topic bridge to route bus topics into dispatcher queue.
+- Added unit tests for bus publish/subscribe, topic isolation, callback ordering, and non-concurrent callback execution.
+- Ran: `cd go/i3-goja-lib && go test ./eventcore/...`.
+
+### Why
+- Task 1 is the concurrency and transport backbone required for safe runtime/goja integration later.
+
+### What worked
+- `go test ./eventcore/...` passed and validated ordering and single-callback-worker behavior.
+
+### What didn't work
+- N/A
+
+### What I learned
+- A deterministic callback registry snapshot simplifies test assertions and avoids flaky ordering in downstream runtime tests.
+
+### What was tricky to build
+- Ensuring dispatcher semantics remained strictly serial under concurrent enqueue calls required dedicated stress-style test coverage.
+
+### What warrants a second pair of eyes
+- Dispatcher shutdown behavior under high queue pressure and cancellation timing.
+
+### What should be done in the future
+- Consider explicit queue backpressure policy configuration (drop/block) if load requirements increase.
+
+### Code review instructions
+- Start here:
+  - `go/i3-goja-lib/eventcore/dispatcher.go`
+  - `go/i3-goja-lib/eventcore/registry.go`
+  - `go/i3-goja-lib/eventcore/watermill_bus.go`
+- Validate with:
+  - `cd go/i3-goja-lib && go test ./eventcore/...`
+
+### Technical details
+- Task check: `docmgr task check --ticket I3-004-GOJA-LIB-IMPLEMENTATION --id 1`
+- Changelog updated with commit and related files.
