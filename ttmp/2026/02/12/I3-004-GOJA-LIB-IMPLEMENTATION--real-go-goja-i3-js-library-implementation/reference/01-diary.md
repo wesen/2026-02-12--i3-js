@@ -12,14 +12,23 @@ Topics:
 DocType: reference
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: go/i3-goja-lib/README.md
+      Note: Task 4 usage documentation
+    - Path: go/i3-goja-lib/eventcore/watermill_bus_test.go
+      Note: Task 1 validation evidence
+    - Path: go/i3-goja-lib/gojamodule/module_test.go
+      Note: Task 3 JS integration coverage
+    - Path: go/i3-goja-lib/runtime/service_test.go
+      Note: Task 2 pipeline correctness
 ExternalSources: []
-Summary: >
+Summary: |
     Detailed diary for real go+goja i3 JS library implementation with per-task validation and commits.
-LastUpdated: 2026-02-12T13:36:00-05:00
+LastUpdated: 2026-02-12T13:43:00-05:00
 WhatFor: Track implementation chronology with exact commands, failures, and validation evidence.
 WhenToUse: Use when reviewing execution quality and historical decisions.
 ---
+
 
 # Diary
 
@@ -43,7 +52,7 @@ Then work on the tasks one by one, committing to git and checkign them off as yo
 
 **Inferred user intent:** Move from prototype/research to disciplined production implementation workflow with strong documentation and traceability.
 
-**Commit (code):** pending
+**Commit (code):** N/A (bootstrap docs committed in e11b48b)
 
 ### What I did
 - Created ticket: `I3-004-GOJA-LIB-IMPLEMENTATION`.
@@ -272,3 +281,66 @@ Integration tests validated that scripts can register callbacks, start events, e
 ### Technical details
 - Task check: `docmgr task check --ticket I3-004-GOJA-LIB-IMPLEMENTATION --id 3`
 - Changelog updated with commit `4eb791c`.
+
+## Step 5: Task 4 Demo, README, and Full Validation
+
+I added a runnable demo command and module README so the implementation can be verified and onboarded without reading internals first. The demo uses the fake connector path and exercises install, event subscription, event emission, poll draining, and state output in one executable flow.
+
+I reran the full validation gates after committing demo/docs to confirm the repository state matches the documented acceptance criteria.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Finish Task 4 by providing runnable usage artifacts and proving all packages pass end-to-end validation.
+
+**Inferred user intent:** Make the implementation reviewable and usable immediately, with deterministic validation commands.
+
+**Commit (code):** 5078ccb — "i3-goja-lib: add demo program and usage README"
+
+### What I did
+- Added `go/i3-goja-lib/cmd/demo/main.go`:
+  - installs module into goja
+  - starts events
+  - emits fake workspace-focus event
+  - polls with bounded loop
+  - prints resulting state
+- Added `go/i3-goja-lib/README.md` with package map, API contract, usage snippet, and validation commands.
+- Ran:
+  - `cd go/i3-goja-lib && go test ./...`
+  - `cd go/i3-goja-lib && go run ./cmd/demo`
+
+### Why
+- Task 4 requires both practical usage guidance and an executable demonstration artifact.
+
+### What worked
+- Full validation succeeded across all packages and demo execution.
+- Demo reliably showed delivered event (`seen: ["2"]`) after bounded polling loop.
+
+### What didn't work
+- Earlier one-shot demo polling was nondeterministic and could print empty `seen`.
+- Fix: switched to bounded polling loop with deadline and short sleep.
+
+### What I learned
+- Even demo binaries should include bounded async waits when showcasing event pipelines.
+
+### What was tricky to build
+- Keeping demo minimal while still showing all lifecycle primitives (install/start/emit/poll/inspect).
+
+### What warrants a second pair of eyes
+- Decide whether demo should optionally use real i3 connector mode (`--real`) in addition to deterministic fake mode.
+
+### What should be done in the future
+- Add optional integration demo path that runs against harness (`scripts/i3-xvfb-harness.sh`) when available.
+
+### Code review instructions
+- Start here:
+  - `go/i3-goja-lib/cmd/demo/main.go`
+  - `go/i3-goja-lib/README.md`
+- Validate with:
+  - `cd go/i3-goja-lib && go test ./...`
+  - `cd go/i3-goja-lib && go run ./cmd/demo`
+
+### Technical details
+- Task check: `docmgr task check --ticket I3-004-GOJA-LIB-IMPLEMENTATION --id 4`
+- Changelog updated with commit `5078ccb`.

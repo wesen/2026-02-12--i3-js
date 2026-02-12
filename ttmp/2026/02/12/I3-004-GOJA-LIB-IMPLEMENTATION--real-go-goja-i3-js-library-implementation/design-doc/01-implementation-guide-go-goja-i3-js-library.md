@@ -12,17 +12,26 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: go/i3-goja-lib/cmd/demo/main.go
+      Note: Executable usage reference
+    - Path: go/i3-goja-lib/eventcore/dispatcher.go
+      Note: Serial callback execution contract
+    - Path: go/i3-goja-lib/gojamodule/module.go
+      Note: JS API installation surface
+    - Path: go/i3-goja-lib/runtime/service.go
+      Note: Connector-to-bus-to-queue architecture
 ExternalSources:
     - https://pkg.go.dev/go.i3wm.org/i3/v4
     - https://github.com/dop251/goja
     - https://watermill.io/
-Summary: >
+Summary: |
     Precise implementation guide for building a real go+goja i3 JavaScript library with Watermill-backed event core.
 LastUpdated: 2026-02-12T11:47:00-05:00
 WhatFor: Convert prior research/prototype work into a production-oriented implementation plan with exact tasks and validation gates.
 WhenToUse: Use while implementing and reviewing the real go+goja i3 library.
 ---
+
 
 # Implementation Guide: go+goja i3 JS Library
 

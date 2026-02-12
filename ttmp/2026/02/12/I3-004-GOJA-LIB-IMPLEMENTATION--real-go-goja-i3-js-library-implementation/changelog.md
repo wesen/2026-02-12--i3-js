@@ -34,3 +34,13 @@ Task 3 complete: implemented goja JS API bindings (command/getVersion/getWorkspa
 - /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/gojamodule/module.go — JS object installation and API wiring
 - /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/gojamodule/module_test.go — Runtime integration test coverage
 
+
+## 2026-02-12
+
+Task 4 complete: added runnable demo (cmd/demo) and module README, then ran full validation gates successfully. Validation: cd go/i3-goja-lib && go test ./... && go run ./cmd/demo (commit 5078ccb).
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/README.md — Usage and API documentation
+- /home/manuel/code/wesen/2026-02-12--i3-js/go/i3-goja-lib/cmd/demo/main.go — End-to-end fake-connector demo
+
