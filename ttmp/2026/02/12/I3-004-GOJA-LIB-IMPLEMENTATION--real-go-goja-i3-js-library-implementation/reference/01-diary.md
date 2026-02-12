@@ -16,7 +16,7 @@ RelatedFiles: []
 ExternalSources: []
 Summary: >
     Detailed diary for real go+goja i3 JS library implementation with per-task validation and commits.
-LastUpdated: 2026-02-12T13:18:00-05:00
+LastUpdated: 2026-02-12T13:31:00-05:00
 WhatFor: Track implementation chronology with exact commands, failures, and validation evidence.
 WhenToUse: Use when reviewing execution quality and historical decisions.
 ---
@@ -136,3 +136,70 @@ I validated the package with unit tests and committed the code as an isolated fi
 ### Technical details
 - Task check: `docmgr task check --ticket I3-004-GOJA-LIB-IMPLEMENTATION --id 1`
 - Changelog updated with commit and related files.
+
+## Step 3: Task 2 Connector and Runtime Service Wiring
+
+I implemented the connector layer (`i3client`) with both a real go-i3-backed connector and a deterministic fake connector for tests, then built the runtime service that wires connector events through the internal bus/dispatcher pipeline into a poll-drained callback queue.
+
+The initial runtime test failed due to topic mismatch between subscribed event-type names and emitted normalized topics; I corrected the wiring to route through one internal bus topic and preserve the actual event topic in metadata.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Deliver Task 2 with robust connector/service behavior, tests, and explicit failure handling.
+
+**Inferred user intent:** Move from eventcore primitives to a real executable runtime path that is testable without depending on a live i3 session.
+
+**Commit (code):** cc5c4c6 — "i3-goja-lib: add i3 connector and runtime service"
+
+### What I did
+- Added connector interface and normalized connector event model.
+- Implemented real connector using `go.i3wm.org/i3/v4` command/query/subscribe APIs.
+- Implemented fake connector with deterministic emit hooks and failure injection fields.
+- Implemented runtime service with:
+  - passthrough `Command/GetVersion/GetWorkspaces`
+  - `StartEvents/StopEvents`
+  - callback registration (`On`)
+  - poll-driven callback execution (`Poll`)
+- Added runtime and connector tests covering start/stop, event flow, and error propagation.
+- Ran:
+  - `cd go/i3-goja-lib && go test ./i3client/... ./runtime/...`
+
+### Why
+- Task 2 bridges core event plumbing with real i3 operations and creates the execution surface required by goja bindings.
+
+### What worked
+- Fake connector enabled deterministic runtime tests and reliable failure-path assertions.
+- Final connector->bus->queue pipeline tests passed.
+
+### What didn't work
+- First test run failed:
+  - Command: `cd go/i3-goja-lib && go test ./i3client/... ./runtime/...`
+  - Error: `--- FAIL: TestServiceEventFlowAndPoll ... timed out waiting for callback`
+- Root cause: bridge subscribed to `workspace` while emitted event topic was `i3.workspace.focus`.
+- Fix: introduced internal bus topic `__i3.events` and carried real topic in event metadata for queue remapping.
+
+### What I learned
+- Connector event-type subscriptions and normalized topic names must be decoupled to avoid brittle change-specific routing assumptions.
+
+### What was tricky to build
+- The trickiest part was preserving both static subscription semantics and dynamic change-rich event topics without wildcard bus subscriptions.
+
+### What warrants a second pair of eyes
+- The shutdown sequence in `StopEvents()` under simultaneous connector close + bridge close when integrated with real i3 IPC interruptions.
+
+### What should be done in the future
+- Add stress tests for high event throughput and queue saturation behavior.
+
+### Code review instructions
+- Start here:
+  - `go/i3-goja-lib/i3client/goi3_connector.go`
+  - `go/i3-goja-lib/runtime/service.go`
+  - `go/i3-goja-lib/runtime/service_test.go`
+- Validate with:
+  - `cd go/i3-goja-lib && go test ./i3client/... ./runtime/...`
+
+### Technical details
+- Task check: `docmgr task check --ticket I3-004-GOJA-LIB-IMPLEMENTATION --id 2`
+- Changelog updated with commit `cc5c4c6`.
